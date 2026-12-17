@@ -138,7 +138,7 @@ fun CommandsScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(commands, key = { it.cmd }) { cmd ->
-                    CommandTile(cmd, vm.appliedFlags(cmd).isNotEmpty(), cmd.cmd in pinned, true) {
+                    CommandTile(cmd, vm.appliedFlags(cmd.cmd).isNotEmpty(), cmd.cmd in pinned, true) {
                         onOpenReview(cmd)
                     }
                 }
@@ -150,7 +150,7 @@ fun CommandsScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(commands, key = { it.cmd }) { cmd ->
-                    CommandTile(cmd, vm.appliedFlags(cmd).isNotEmpty(), cmd.cmd in pinned, false) {
+                    CommandTile(cmd, vm.appliedFlags(cmd.cmd).isNotEmpty(), cmd.cmd in pinned, false) {
                         onOpenReview(cmd)
                     }
                 }
@@ -240,81 +240,3 @@ private fun CommandReviewScreen(
                     value = values[i].orEmpty(),
                     onValueChange = { values[i] = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(arg.label + if (arg.optional) " (optional)" else "") },
-                    placeholder = { if (arg.hint.isNotBlank()) Text(arg.hint) },
-                    singleLine = true
-                )
-            }
-            if (applied.isNotEmpty()) {
-                Text("Protocol defaults that will be applied", style = MaterialTheme.typography.titleSmall)
-                applied.forEach { Text("· ${it.label}", style = MaterialTheme.typography.bodySmall) }
-            }
-            assembled?.let {
-                Text("Command", style = MaterialTheme.typography.titleSmall)
-                Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
-            }
-            if (missing) {
-                Text("Fill in every required field.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text("Cancel") }
-            Button(
-                onClick = {
-                    val line = buildLine(command, values)
-                    if (line == null) {
-                        missing = true
-                    } else if (CommandSupport.isDestructive(line)) {
-                        confirm = true
-                    } else {
-                        vm.runCommand(line)
-                        onClose()
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            ) { Text("Run") }
-        }
-    }
-
-    if (confirm) {
-        val line = buildLine(command, values) ?: command.cmd
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Confirm destructive command") },
-            text = { Text("\"$line\" can erase or overwrite data on the connected device and cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    vm.runCommand(line)
-                    onClose()
-                }) { Text("Run") }
-            },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
-        )
-    }
-}
-
-private fun buildLine(command: McCommand, values: Map<Int, String>): String? {
-    val tokens = mutableListOf(command.cmd)
-    for ((i, arg) in command.args.withIndex()) {
-        val value = values[i].orEmpty().trim()
-        if (value.isEmpty()) {
-            if (!arg.optional) return null
-            continue
-        }
-        val finalValue = if (arg.pathUnderDumps && !value.contains("/")) "dumps/$value" else value
-        val quoted = if (finalValue.contains(" ")) "\"$finalValue\"" else finalValue
-        if (arg.flag != null) {
-            tokens.add(arg.flag)
-            tokens.add(quoted)
-        } else {
-            tokens.add(quoted)
-        }
-    }
-    return tokens.joinToString(" ")
-}
